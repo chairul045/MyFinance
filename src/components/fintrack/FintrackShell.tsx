@@ -26,10 +26,10 @@ import { cn } from '@/lib/utils';
 import type { Profile } from '@/types/fintrack';
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Beranda', icon: LayoutDashboard },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
-  { href: '/accounts', label: 'Rekening', icon: Landmark },
-  { href: '/budgets', label: 'Anggaran', icon: PieChart },
+  { href: '/accounts', label: 'Dompet', icon: Landmark },
+  { href: '/budgets', label: 'Batas Belanja', icon: PieChart },
   { href: '/savings', label: 'Tabungan', icon: PiggyBank },
   { href: '/bills', label: 'Tagihan', icon: Receipt },
   { href: '/reports', label: 'Laporan', icon: BarChart3 },
@@ -38,11 +38,11 @@ const NAV_ITEMS = [
 ];
 
 const MOBILE_DOCK_ITEMS = [
-  { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Beranda', icon: LayoutDashboard },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
-  { href: '/transactions/new', label: 'Tambah', icon: Plus, isAction: true },
+  { href: '/transactions/new', label: 'Catat', icon: Plus, isAction: true },
   { href: '/budgets', label: 'Anggaran', icon: PieChart },
-  { href: '/accounts', label: 'Rekening', icon: Landmark },
+  { href: '/accounts', label: 'Dompet', icon: Landmark },
 ];
 
 export function FintrackShell({

@@ -251,7 +251,7 @@ export async function deleteSavingsGoalAction(id: string) {
 export async function addSavingsContributionAction(input: unknown) {
   const parsed = savingsContributionSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0]?.message || 'Data kontribusi tidak valid' };
+    return { success: false, error: parsed.error.issues[0]?.message || 'Data tabungan tidak valid' };
   }
 
   const supabase = createClient();
@@ -260,19 +260,6 @@ export async function addSavingsContributionAction(input: unknown) {
   } = await supabase.auth.getUser();
   if (!user) return { success: false, error: 'Unauthorized' };
 
-  // Catat kontribusi tanpa membuat transaksi pengeluaran ganda agar saldo rekening tidak terhitung ganda
-  const { error } = await supabase.from('savings_contributions').insert({
-    user_id: user.id,
-    goal_id: parsed.data.goal_id,
-    account_id: parsed.data.account_id || null,
-    amount: parsed.data.amount,
-    contribution_date: parsed.data.contribution_date,
-    notes: parsed.data.notes || null,
-  });
-
-  if (error) return { success: false, error: 'Gagal menambahkan kontribusi.' };
-
-  // Cek apakah target tabungan sudah tercapai
   const { data: goal } = await supabase
     .from('savings_goals')
     .select('id, name, target_amount, is_completed')
@@ -280,33 +267,96 @@ export async function addSavingsContributionAction(input: unknown) {
     .eq('user_id', user.id)
     .single();
 
-  if (goal) {
-    const { data: contribs } = await supabase
-      .from('savings_contributions')
-      .select('amount')
-      .eq('goal_id', goal.id)
-      .eq('user_id', user.id);
-    const total = (contribs || []).reduce((s, c) => s + Number(c.amount), 0);
+  if (!goal) {
+    return { success: false, error: 'Target tabungan tidak ditemukan.' };
+  }
 
-    if (total >= Number(goal.target_amount) && !goal.is_completed) {
-      await supabase
-        .from('savings_goals')
-        .update({ is_completed: true })
-        .eq('id', goal.id)
-        .eq('user_id', user.id);
+  // Tentukan dompet sumber (gunakan yang dipilih, atau otomatis Dompet Utama / rekening aktif pertama)
+  let sourceAccountId = parsed.data.account_id || null;
+  if (!sourceAccountId) {
+    const { data: defaultAcc } = await supabase
+      .from('accounts')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    sourceAccountId = defaultAcc?.id || null;
+  }
 
-      await supabase.from('notifications').insert({
-        user_id: user.id,
-        type: 'savings_goal_reached',
-        title: `Target Tabungan "${goal.name}" Tercapai!`,
-        message: `Selamat! Tabungan "${goal.name}" telah mencapai target yang ditentukan.`,
-        link: '/savings',
-      });
+  // Potong saldo dompet dengan mencatat transaksi pengeluaran tabungan
+  if (sourceAccountId) {
+    const { data: expenseCats } = await supabase
+      .from('categories')
+      .select('id, name')
+      .eq('user_id', user.id)
+      .eq('type', 'expense')
+      .order('name', { ascending: true });
+
+    const preferredCat =
+      (expenseCats || []).find((c) => /tabungan|investasi|lainnya/i.test(c.name)) ||
+      (expenseCats || [])[0];
+
+    if (!preferredCat) {
+      return { success: false, error: 'Kategori pengeluaran belum tersedia untuk memotong saldo dompet.' };
     }
+
+    const { error: txErr } = await supabase.from('transactions').insert({
+      user_id: user.id,
+      account_id: sourceAccountId,
+      category_id: preferredCat.id,
+      type: 'expense',
+      amount: parsed.data.amount,
+      transaction_date: parsed.data.contribution_date,
+      description: `Nabung: ${goal.name}`,
+      notes: parsed.data.notes || 'Otomatis memotong saldo dompet untuk tabungan',
+    });
+
+    if (txErr) {
+      return { success: false, error: 'Gagal memotong saldo dompet untuk tabungan.' };
+    }
+  }
+
+  const { error } = await supabase.from('savings_contributions').insert({
+    user_id: user.id,
+    goal_id: parsed.data.goal_id,
+    account_id: sourceAccountId,
+    amount: parsed.data.amount,
+    contribution_date: parsed.data.contribution_date,
+    notes: parsed.data.notes || null,
+  });
+
+  if (error) return { success: false, error: 'Gagal menambahkan tabungan.' };
+
+  // Cek apakah target tabungan sudah tercapai
+  const { data: contribs } = await supabase
+    .from('savings_contributions')
+    .select('amount')
+    .eq('goal_id', goal.id)
+    .eq('user_id', user.id);
+  const total = (contribs || []).reduce((s, c) => s + Number(c.amount), 0);
+
+  if (total >= Number(goal.target_amount) && !goal.is_completed) {
+    await supabase
+      .from('savings_goals')
+      .update({ is_completed: true })
+      .eq('id', goal.id)
+      .eq('user_id', user.id);
+
+    await supabase.from('notifications').insert({
+      user_id: user.id,
+      type: 'savings_goal_reached',
+      title: `Target Tabungan "${goal.name}" Tercapai!`,
+      message: `Selamat! Tabungan "${goal.name}" telah mencapai target yang ditentukan.`,
+      link: '/savings',
+    });
   }
 
   revalidatePath('/savings');
   revalidatePath('/dashboard');
+  revalidatePath('/accounts');
+  revalidatePath('/transactions');
   return { success: true };
 }
 

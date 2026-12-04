@@ -63,7 +63,7 @@ export function BillsClient({
 
   const handlePay = async (billId: string) => {
     if (!payAccountId) {
-      setError('Pilih rekening pembayaran terlebih dahulu.');
+      setError('Pilih dompet pembayaran terlebih dahulu.');
       return;
     }
     setMsg(null);
@@ -73,7 +73,7 @@ export function BillsClient({
       setError(res.error || 'Gagal membayar tagihan.');
       return;
     }
-    setMsg('Tagihan dibayar dan transaksi pengeluaran otomatis tercatat.');
+    setMsg('Tagihan lunas! Saldo dompet Anda sudah otomatis terpotong.');
     router.refresh();
   };
 

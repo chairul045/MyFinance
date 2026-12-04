@@ -26,10 +26,13 @@ export function SavingsClient({
   accounts: AccountWithBalance[];
 }) {
   const router = useRouter();
+  const activeAccounts = accounts.filter((a) => a.is_active);
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState(getJakartaDateString());
   const [contribAmounts, setContribAmounts] = useState<Record<string, string>>({});
+  const [sourceAccountId, setSourceAccountId] = useState(activeAccounts[0]?.id || '');
+  const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const totalTarget = goals.reduce((s, g) => s + g.target_amount, 0);
@@ -55,19 +58,27 @@ export function SavingsClient({
 
   const handleAddContrib = async (goalId: string) => {
     const val = Number(contribAmounts[goalId]);
-    if (!val || val <= 0) return;
-    const defaultAccountId = accounts.find((a) => a.is_active)?.id || accounts[0]?.id || null;
+    if (!val || val <= 0) {
+      setError('Masukkan nominal nabung lebih dari Rp 0.');
+      return;
+    }
+    setError(null);
+    setMsg(null);
+    const chosenAccountId = sourceAccountId || activeAccounts[0]?.id || null;
     const res = await addSavingsContributionAction({
       goal_id: goalId,
-      account_id: defaultAccountId,
+      account_id: chosenAccountId,
       amount: val,
       contribution_date: getJakartaDateString(),
-      notes: 'Kontribusi tabungan',
+      notes: 'Setor tabungan dari dompet',
     });
-    if (res.success) {
-      setContribAmounts((prev) => ({ ...prev, [goalId]: '' }));
-      router.refresh();
+    if (!res.success) {
+      setError(res.error || 'Gagal mencatat tabungan.');
+      return;
     }
+    setContribAmounts((prev) => ({ ...prev, [goalId]: '' }));
+    setMsg('Berhasil menabung! Saldo dompet Anda sudah otomatis terpotong.');
+    router.refresh();
   };
 
   return (
@@ -95,16 +106,43 @@ export function SavingsClient({
         </Card>
       </div>
 
+      {msg && (
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300">
+          {msg}
+        </div>
+      )}
       {error && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700">
           {error}
         </div>
       )}
 
+      {activeAccounts.length > 0 && (
+        <Card>
+          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">Dompet Sumber Nabung</p>
+              <p className="text-xs text-slate-500">Setiap kali Anda klik Nabung, saldo dompet ini otomatis berkurang.</p>
+            </div>
+            <select
+              value={sourceAccountId}
+              onChange={(e) => setSourceAccountId(e.target.value)}
+              className="h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm"
+            >
+              {activeAccounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({formatRupiah(a.current_balance)})
+                </option>
+              ))}
+            </select>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Buat Target Tabungan Baru</CardTitle>
-          <CardDescription>Catat kontribusi tabungan tanpa menyebabkan saldo rekening terhitung ganda.</CardDescription>
+          <CardDescription>Sisihkan uang dari dompet utama Anda ke target tabungan. Saldo dompet otomatis terpotong saat Anda menabung.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreateGoal} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -185,19 +223,19 @@ export function SavingsClient({
                   <Input
                     type="number"
                     min="1"
-                    placeholder="Tambah kontribusi (Rp)"
+                    placeholder="Nominal nabung (Rp)"
                     value={contribAmounts[g.id] || ''}
                     onChange={(e) => setContribAmounts((prev) => ({ ...prev, [g.id]: e.target.value }))}
                   />
                   <Button size="sm" onClick={() => handleAddContrib(g.id)}>
-                    Setor
+                    Nabung
                   </Button>
                 </div>
               )}
 
               {g.contributions.length > 0 && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 max-h-28 overflow-y-auto">
-                  <p className="text-[11px] font-semibold text-slate-500">Riwayat Kontribusi</p>
+                  <p className="text-[11px] font-semibold text-slate-500">Riwayat Nabung</p>
                   {g.contributions.slice(0, 3).map((c: any) => (
                     <div key={c.id} className="flex justify-between text-[11px] text-slate-500">
                       <span>{formatDateIndo(c.contribution_date)}</span>

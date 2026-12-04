@@ -36,7 +36,7 @@ export async function loginAction(formData: unknown): Promise<AuthActionResult> 
   if (error || !data.user) {
     let errorMsg = 'Gagal masuk ke akun.';
     if (error?.message === 'Invalid login credentials') {
-      errorMsg = 'Email atau password salah. Jika Anda baru mendaftar, pastikan email telah dikonfirmasi atau periksa kembali password Anda.';
+      errorMsg = 'Email atau password salah. Silakan periksa kembali email dan password Anda.';
     } else if (error?.message === 'Email not confirmed') {
       errorMsg = 'Email Anda belum dikonfirmasi. Silakan periksa inbox/spam email Anda, atau matikan opsi "Confirm email" di Dashboard Supabase (Authentication -> Providers -> Email) agar dapat langsung masuk.';
     } else if (error?.message) {

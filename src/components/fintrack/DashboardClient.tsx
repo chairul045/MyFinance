@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -27,8 +27,14 @@ import {
   Cell,
 } from 'recharts';
 import { formatRupiah, formatDateIndo } from '@/lib/utils';
+import { getJakartaDateString } from '@/lib/finance-calc';
+import { createTransactionAction } from '@/actions/transactions';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import type { Category } from '@/types/fintrack';
 
 const MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -37,14 +43,63 @@ const MONTH_NAMES = [
 
 export function DashboardClient({
   data,
+  categories,
   month,
   year,
 }: {
   data: any;
+  categories: Category[];
   month: number;
   year: number;
 }) {
   const router = useRouter();
+  const activeAccounts = (data.accounts || []).filter((a: any) => a.is_active);
+  const [quickType, setQuickType] = useState<'expense' | 'income'>('expense');
+  const [quickAccountId, setQuickAccountId] = useState<string>(activeAccounts[0]?.id || '');
+  const [quickCategoryId, setQuickCategoryId] = useState<string>('');
+  const [quickAmount, setQuickAmount] = useState('');
+  const [quickDesc, setQuickDesc] = useState('');
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickMsg, setQuickMsg] = useState<string | null>(null);
+  const [quickErr, setQuickErr] = useState<string | null>(null);
+
+  const quickCategories = categories.filter((c) => c.type === quickType);
+  const effectiveQuickCatId =
+    quickCategories.find((c) => c.id === quickCategoryId)?.id || quickCategories[0]?.id || '';
+  const effectiveQuickAccId =
+    activeAccounts.find((a: any) => a.id === quickAccountId)?.id || activeAccounts[0]?.id || '';
+
+  const handleQuickSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!effectiveQuickAccId || !effectiveQuickCatId) {
+      setQuickErr('Pastikan dompet dan kategori sudah tersedia.');
+      return;
+    }
+    setQuickErr(null);
+    setQuickMsg(null);
+    setQuickLoading(true);
+    const res = await createTransactionAction({
+      account_id: effectiveQuickAccId,
+      category_id: effectiveQuickCatId,
+      type: quickType,
+      amount: Number(quickAmount),
+      transaction_date: getJakartaDateString(),
+      description: quickDesc,
+    });
+    setQuickLoading(false);
+    if (!res.success) {
+      setQuickErr(res.error || 'Gagal mencatat transaksi.');
+      return;
+    }
+    setQuickAmount('');
+    setQuickDesc('');
+    setQuickMsg(
+      quickType === 'expense'
+        ? 'Tercatat! Saldo dompet Anda otomatis berkurang.'
+        : 'Tercatat! Saldo dompet Anda otomatis bertambah.'
+    );
+    router.refresh();
+  };
 
   const barData = [
     { name: 'Pemasukan', amount: data.monthIncome, fill: '#10b981' },
@@ -62,10 +117,10 @@ export function DashboardClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-2xl font-bold tracking-tight">
-            Ringkasan Keuangan — {MONTH_NAMES[month - 1]} {year}
+            Ringkasan Uang Anda — {MONTH_NAMES[month - 1]} {year}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Data aktual real-time dari seluruh rekening dan transaksi Anda.
+            Pantau uang masuk, uang keluar, dan sisa saldo dompet Anda hari ini.
           </p>
         </div>
 
@@ -109,7 +164,7 @@ export function DashboardClient({
         <Card>
           <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Saldo Rekening</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Saldo Dompet</p>
               <p className="text-base sm:text-2xl font-extrabold mt-1 truncate">
                 {formatRupiah(data.totalBalance)}
               </p>
@@ -123,7 +178,7 @@ export function DashboardClient({
         <Card>
           <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pemasukan Bulan Ini</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Uang Masuk Bulan Ini</p>
               <p className="text-base sm:text-2xl font-extrabold text-emerald-600 mt-1 truncate">
                 {formatRupiah(data.monthIncome)}
               </p>
@@ -137,7 +192,7 @@ export function DashboardClient({
         <Card>
           <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pengeluaran Bulan Ini</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Uang Keluar Bulan Ini</p>
               <p className="text-base sm:text-2xl font-extrabold text-rose-600 mt-1 truncate">
                 {formatRupiah(data.monthExpense)}
               </p>
@@ -151,7 +206,7 @@ export function DashboardClient({
         <Card>
           <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Sisa Anggaran</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Sisa Batas Belanja</p>
               <p
                 className={`text-base sm:text-2xl font-extrabold mt-1 truncate ${
                   data.totalBudgetRemaining < 0 ? 'text-rose-600' : 'text-amber-600'
@@ -194,6 +249,114 @@ export function DashboardClient({
           </CardContent>
         </Card>
       </div>
+
+      {/* Catat Cepat Hari Ini */}
+      {activeAccounts.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <CardTitle>Catat Cepat Hari Ini</CardTitle>
+                <CardDescription>
+                  Catat makan, belanja, atau gaji masuk langsung di sini — saldo dompet otomatis terupdate.
+                </CardDescription>
+              </div>
+              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
+                <button
+                  type="button"
+                  onClick={() => setQuickType('expense')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    quickType === 'expense'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Pengeluaran
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickType('income')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    quickType === 'income'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Uang Masuk
+                </button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {quickMsg && (
+              <div className="mb-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300">
+                {quickMsg}
+              </div>
+            )}
+            {quickErr && (
+              <div className="mb-3 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700">
+                {quickErr}
+              </div>
+            )}
+            <form onSubmit={handleQuickSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div className="space-y-1">
+                <Label className="text-xs">Dompet</Label>
+                <select
+                  value={effectiveQuickAccId}
+                  onChange={(e) => setQuickAccountId(e.target.value)}
+                  className="flex h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm"
+                >
+                  {activeAccounts.map((a: any) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({formatRupiah(a.current_balance)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Kategori</Label>
+                <select
+                  value={effectiveQuickCatId}
+                  onChange={(e) => setQuickCategoryId(e.target.value)}
+                  className="flex h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm"
+                >
+                  {quickCategories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Nominal (Rp)</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  placeholder="25000"
+                  value={quickAmount}
+                  onChange={(e) => setQuickAmount(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Keterangan</Label>
+                <Input
+                  placeholder={quickType === 'expense' ? 'Makan siang / Beli kopi' : 'Gaji / Bonus'}
+                  value={quickDesc}
+                  onChange={(e) => setQuickDesc(e.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" disabled={quickLoading}>
+                <Plus className="w-4 h-4" />
+                {quickLoading
+                  ? 'Menyimpan...'
+                  : quickType === 'expense'
+                  ? 'Catat & Potong Saldo'
+                  : 'Catat Uang Masuk'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">

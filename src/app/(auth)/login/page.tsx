@@ -97,7 +97,7 @@ function LoginForm() {
           {serverError && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 space-y-2">
               <p className="leading-relaxed">{serverError}</p>
-              {(serverError.toLowerCase().includes('konfirmasi') ||
+              {(serverError.toLowerCase().includes('belum dikonfirmasi') ||
                 serverError.toLowerCase().includes('verifikasi') ||
                 serverError.toLowerCase().includes('confirmed')) && (
                 <button

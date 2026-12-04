@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, Upload } from 'lucide-react';
 import { createTransactionAction, attachReceiptAction } from '@/actions/transactions';
 import { createTransferAction } from '@/actions/accounts';
 import { createClient } from '@/lib/supabase/client';
+import { formatRupiah } from '@/lib/utils';
 import { getJakartaDateString } from '@/lib/finance-calc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -122,8 +123,8 @@ export function NewTransactionClient({
 
       <Card>
         <CardHeader>
-          <CardTitle>Catat Transaksi Baru</CardTitle>
-          <CardDescription>Pilih jenis pemasukan, pengeluaran, atau transfer antar rekening.</CardDescription>
+          <CardTitle>Catat Uang Masuk / Keluar</CardTitle>
+          <CardDescription>Pengeluaran otomatis memotong saldo dompet yang dipilih, dan uang masuk otomatis menambahkannya.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-3 gap-2 mb-5">
@@ -171,7 +172,7 @@ export function NewTransactionClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>{mode === 'transfer' ? 'Rekening Asal' : 'Rekening'}</Label>
+                <Label>{mode === 'transfer' ? 'Dari Dompet' : 'Dompet'}</Label>
                 <select
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
@@ -179,14 +180,14 @@ export function NewTransactionClient({
                   required
                 >
                   {activeAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
+                    <option key={a.id} value={a.id}>{a.name} ({formatRupiah(a.current_balance)})</option>
                   ))}
                 </select>
               </div>
 
               {mode === 'transfer' ? (
                 <div className="space-y-1.5">
-                  <Label>Rekening Tujuan</Label>
+                  <Label>Ke Dompet Tujuan</Label>
                   <select
                     value={toAccountId}
                     onChange={(e) => setToAccountId(e.target.value)}
@@ -194,7 +195,7 @@ export function NewTransactionClient({
                     required
                   >
                     {activeAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
+                      <option key={a.id} value={a.id}>{a.name} ({formatRupiah(a.current_balance)})</option>
                     ))}
                   </select>
                 </div>
