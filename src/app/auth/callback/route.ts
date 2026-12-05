@@ -7,7 +7,8 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code');
   const token_hash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = searchParams.get('next') ?? '/onboarding';
+  const rawNext = searchParams.get('next') ?? '/onboarding';
+  const next = rawNext.startsWith('/') ? rawNext : '/onboarding';
 
   const supabase = createClient();
 
@@ -26,6 +27,10 @@ export async function GET(request: NextRequest) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+  }
+
+  if (next === '/reset-password' || type === 'recovery') {
+    return NextResponse.redirect(`${origin}/reset-password`);
   }
 
   return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);

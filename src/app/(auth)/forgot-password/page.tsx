@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Wallet, Mail, ArrowLeft, Loader2 } from 'lucide-react';
 import { forgotPasswordSchema, type ForgotPasswordInput } from '@/schemas/auth';
-import { forgotPasswordAction } from '@/actions/auth';
+import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,12 +27,19 @@ export default function ForgotPasswordPage() {
   const onSubmit = async (data: ForgotPasswordInput) => {
     setServerError(null);
     setServerMessage(null);
-    const result = await forgotPasswordAction(data);
-    if (!result.success) {
-      setServerError(result.error || 'Gagal mengirim tautan reset.');
-      return;
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) {
+        setServerError(error.message || 'Gagal mengirim tautan reset password.');
+        return;
+      }
+      setServerMessage('Tautan reset password telah dikirim ke email Anda. Buka tautan terbaru di Gmail pada browser ini.');
+    } catch {
+      setServerError('Terjadi kesalahan koneksi ke server. Silakan coba lagi.');
     }
-    setServerMessage(result.message || 'Tautan reset password telah dikirim.');
   };
 
   return (

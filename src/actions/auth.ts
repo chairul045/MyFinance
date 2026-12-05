@@ -39,6 +39,8 @@ export async function loginAction(formData: unknown): Promise<AuthActionResult> 
       errorMsg = 'Email atau password salah. Silakan periksa kembali email dan password Anda.';
     } else if (error?.message === 'Email not confirmed') {
       errorMsg = 'Email Anda belum dikonfirmasi. Silakan periksa inbox/spam email Anda, atau matikan opsi "Confirm email" di Dashboard Supabase (Authentication -> Providers -> Email) agar dapat langsung masuk.';
+    } else if (error?.message?.toLowerCase().includes('email logins are disabled')) {
+      errorMsg = 'Login email masih dinonaktifkan di Supabase. Buka Dashboard Supabase -> Authentication -> Providers -> Email -> aktifkan "Enable Email provider", lalu simpan.';
     } else if (error?.message) {
       errorMsg = error.message;
     }
@@ -84,6 +86,12 @@ export async function registerAction(formData: unknown): Promise<AuthActionResul
 
   if (error) {
     const rawMsg = (error.message || '').toLowerCase();
+    if (rawMsg.includes('email logins are disabled') || rawMsg.includes('signups not allowed')) {
+      return {
+        success: false,
+        error: 'Pendaftaran/login email masih dinonaktifkan di Supabase. Buka Dashboard Supabase -> Authentication -> Providers -> Email -> aktifkan "Enable Email provider", lalu simpan.',
+      };
+    }
     if (rawMsg.includes('rate limit')) {
       return {
         success: false,
