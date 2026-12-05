@@ -20,6 +20,7 @@ import {
   Sun,
   Moon,
   Wallet,
+  Loader2,
 } from 'lucide-react';
 import { logoutAction } from '@/actions/auth';
 import { cn } from '@/lib/utils';
@@ -56,7 +57,13 @@ export function FintrackShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(profile.theme || 'light');
+
+  useEffect(() => {
+    setPendingHref(null);
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -67,7 +74,8 @@ export function FintrackShell({
     }
   }, [theme]);
 
-  const activeNav = NAV_ITEMS.find((item) => pathname.startsWith(item.href));
+  const currentPath = pendingHref || pathname;
+  const activeNav = NAV_ITEMS.find((item) => currentPath.startsWith(item.href));
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
@@ -86,11 +94,15 @@ export function FintrackShell({
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
+            const isPending = pendingHref === item.href && pathname !== item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => {
+                  if (pathname !== item.href) setPendingHref(item.href);
+                }}
                 className={cn(
                   'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors',
                   active
@@ -99,7 +111,11 @@ export function FintrackShell({
                 )}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  {isPending ? (
+                    <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                  ) : (
+                    <Icon className="w-4 h-4 shrink-0" />
+                  )}
                   {item.label}
                 </span>
                 {item.href === '/notifications' && unreadNotifications > 0 && (
@@ -160,12 +176,15 @@ export function FintrackShell({
             <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href || pathname.startsWith(item.href + '/');
+                const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => {
+                      if (pathname !== item.href) setPendingHref(item.href);
+                      setMobileOpen(false);
+                    }}
                     className={cn(
                       'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium',
                       active
@@ -268,12 +287,15 @@ export function FintrackShell({
         <div className="flex items-center justify-around max-w-lg mx-auto">
           {MOBILE_DOCK_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
             if (item.isAction) {
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={() => {
+                    if (pathname !== item.href) setPendingHref(item.href);
+                  }}
                   className="-mt-5 w-12 h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 active:scale-95 transition-transform"
                   aria-label="Tambah Transaksi"
                 >
@@ -285,6 +307,9 @@ export function FintrackShell({
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => {
+                  if (pathname !== item.href) setPendingHref(item.href);
+                }}
                 className={cn(
                   'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl min-w-[56px] text-[10px]',
                   active
