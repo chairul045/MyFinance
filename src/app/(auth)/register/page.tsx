@@ -50,8 +50,7 @@ export default function RegisterPage() {
           router.push(result.redirectTo!);
         }, 1800);
       } else {
-        router.push(result.redirectTo);
-        router.refresh();
+        window.location.assign(result.redirectTo);
       }
       return;
     }

@@ -57,13 +57,16 @@ function LoginForm() {
   const onSubmit = async (data: LoginInput) => {
     setServerError(null);
     setServerSuccess(null);
-    const result = await loginAction(data);
-    if (!result.success) {
-      setServerError(result.error || 'Gagal masuk.');
-      return;
+    try {
+      const result = await loginAction(data);
+      if (!result.success) {
+        setServerError(result.error || 'Gagal masuk.');
+        return;
+      }
+      window.location.assign(result.redirectTo || '/dashboard');
+    } catch {
+      setServerError('Terjadi kesalahan koneksi ke server. Silakan coba lagi.');
     }
-    router.push(result.redirectTo || '/dashboard');
-    router.refresh();
   };
 
   const handleResendVerification = async () => {

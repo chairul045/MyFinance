@@ -39,8 +39,7 @@ export default function OnboardingPage() {
       if (result.redirectTo) router.push(result.redirectTo);
       return;
     }
-    router.push(result.redirectTo || '/dashboard');
-    router.refresh();
+    window.location.assign(result.redirectTo || '/dashboard');
   };
 
   return (
